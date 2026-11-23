@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 // --- auth.toml 对应的数据结构 ---
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+#[serde(default)]
 pub struct AuthToml {
     pub access_token: String,
     pub refresh_token: String,
@@ -13,11 +14,13 @@ pub struct AuthToml {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+#[serde(default)]
 pub struct User {
     pub id: String,
     pub username: String,
     pub name: String,
     pub email: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub avatar_url: String,
 }
 
@@ -142,5 +145,30 @@ mod tests {
         let account: ManagedAccount = serde_yaml::from_str(yaml).unwrap();
         assert_eq!(account.info_status, AccountInfoStatus::Unknown);
         assert_eq!(account.reset_time, "09:00");
+    }
+
+    #[test]
+    fn auth_toml_without_avatar_url_loads() {
+        let content = r#"
+access_token = "..."
+refresh_token = "..."
+token_type = "Bearer"
+expires_in = 604799
+created_at = 1795087094
+
+[user]
+id = "..."
+username = "..."
+name = "..."
+email = "...@noreply.gitcode.com"
+"#;
+        let auth: AuthToml = toml::from_str(content).unwrap();
+        assert_eq!(auth.access_token, "...");
+        assert_eq!(auth.expires_in, 604799);
+        assert_eq!(auth.created_at, 1795087094);
+        assert_eq!(auth.user.email, "...");
+        assert_eq!(auth.user.avatar_url, "");
+        let output = toml::to_string(&auth).unwrap();
+        assert!(!output.contains("avatar_url"));
     }
 }

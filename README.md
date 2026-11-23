@@ -122,9 +122,9 @@ If your AtomCode `auth.toml` is stored in a non-default location (e.g., inside a
 | [`ops/time_utils.rs`](src/ops/time_utils.rs) | Pure reset-time parsing shared by expiry / countdown / sorting (new + legacy `HH:MM`). |
 | [`ops/fetch_info.rs`](src/ops/fetch_info.rs) | Re-fetch flow. Generation-guarded hidden `atomcode login`, dual-thread stdout/stderr capture, timeout and error path. |
 | **`io/`** | File I/O — config persistence and auth.toml read/write. |
-| [`io/mod.rs`](src/io/mod.rs) | Shared atomic write (`atomic_write_text`, `.tmp` → `.bak` → rename) and backup helpers. |
+| [`io/mod.rs`](src/io/mod.rs) | Shared atomic write (`.tmp` → `rename` with `.bak` backup for configs; no-backup variant for `auth.toml`) and backup helpers. |
 | [`io/config_io.rs`](src/io/config_io.rs) | Config management. Loads/saves `atomcode-accounts.yaml` + local `config.yaml`; backups on parse failure; old-layout migration; Windows path fix. |
-| [`io/atomcode_io.rs`](src/io/atomcode_io.rs) | Low-level auth.toml I/O (atomic write). `read_current_auth` / `write_auth` / `clear_auth` with custom directory support. |
+| [`io/atomcode_io.rs`](src/io/atomcode_io.rs) | Low-level auth.toml I/O (atomic write, no `.bak`; keeps a per-account snapshot `auth.toml.<username>`). `read_current_auth` / `write_auth` / `clear_auth` with custom directory support. |
 | **`i18n/`** | Internationalization — string lookup and language definitions. |
 | [`i18n/mod.rs`](src/i18n/mod.rs) | `I18n` struct with `t0`–`t4` parameterized string helpers. |
 | [`i18n/lang/`](src/i18n/lang/) | Language definitions (`pub fn get(key)`) + canonical `ALL_KEYS` registry with an alignment test. |

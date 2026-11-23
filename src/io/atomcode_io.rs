@@ -1,4 +1,4 @@
-use super::atomic_write_text;
+use super::atomic_write_text_no_backup;
 use crate::models::AuthToml;
 use std::fs;
 use std::path::PathBuf;
@@ -40,11 +40,47 @@ pub fn read_current_auth(custom_dir: &Option<String>) -> Option<AuthToml> {
     None
 }
 
-/// 写入 auth.toml（原子替换，失败时原文件保持不变）
+/// 写入 auth.toml（原子替换，失败时原文件保持不变）。
+///
+/// 不再生成 `auth.toml.bak`；切换后同时把账号内容另存一份按用户名命名的快照
+/// `auth.toml.<用户名>`（best-effort，快照失败不影响切换），便于在 .atomcode
+/// 目录下直接辨认各账号的凭据。
 pub fn write_auth(custom_dir: &Option<String>, auth: &AuthToml) -> Result<(), String> {
     let path = get_auth_file_path(custom_dir);
     let content = toml::to_string(auth).map_err(|e| e.to_string())?;
-    atomic_write_text(&path, &content)
+    atomic_write_text_no_backup(&path, &content)?;
+
+    if let Some(name) = snapshot_name(auth) {
+        let snapshot = path.with_file_name(format!("auth.toml.{name}"));
+        if let Err(e) = atomic_write_text_no_backup(&snapshot, &content) {
+            eprintln!("snapshot {} failed: {e}", snapshot.display());
+        }
+    }
+    Ok(())
+}
+
+/// 快照文件名中的用户名：过滤路径非法字符，避免破坏目标目录
+fn snapshot_name(auth: &AuthToml) -> Option<String> {
+    let raw = if auth.user.username.is_empty() {
+        &auth.user.name
+    } else {
+        &auth.user.username
+    };
+    let cleaned: String = raw
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-') {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    if cleaned.is_empty() {
+        None
+    } else {
+        Some(cleaned)
+    }
 }
 
 /// 清空 auth.toml（删除文件）
