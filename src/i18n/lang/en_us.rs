@@ -4,7 +4,23 @@ pub fn get(key: &str) -> &str {
     match key {
         // ======== Toolbar ========
         "toolbar_settings" => "Settings",
-        "toolbar_sync" => "Sync Login Info",
+        "toolbar_sync" => "Sync",
+        "toolbar_help" => "Help",
+        "toolbar_website" => "Website",
+        "help_title" => "Help",
+        "help_text" => {
+            "Overview: manage login info for multiple AtomCode accounts and switch the active one with a single click.\n\n\
+· Website: open the AtomGit dashboard in your default browser.\n\
+· Sync: read the current auth.toml and import/update the active account into the list.\n\
+· Settings: configure export directory, AtomCode directory and auto-switch rules.\n\
+· Update Info: run /login for the selected account and parse usage and reset time.\n\
+· Activate: write this account into auth.toml as the current login.\n\
+· Delete: remove the account from the list.\n\
+· Export: export all accounts to a YAML file.\n\
+· Clear Auth: clear the current auth.toml.\n\n\
+The bottom bar shows the account count and the last auto-check result."
+        }
+        "status_open_failed" => "Failed to open link: {0}",
 
         // ======== Bottom Bar ========
         "bottom_accounts" => "{0} accounts",
@@ -129,12 +145,17 @@ pub fn get(key: &str) -> &str {
         "status_kept_current" => "Kept current accounts",
         "status_exported" => "Export succeeded",
         "status_export_failed" => "Export failed: {0}",
-        "status_accounts_file_invalid" => "Failed to read accounts file: {0}; current accounts kept",
-        "status_login_user_unmatched" => "Detected login user \"{0}\", but no matching account found; update aborted to avoid mixing accounts",
+        "status_accounts_file_invalid" => {
+            "Failed to read accounts file: {0}; current accounts kept"
+        }
+        "status_login_user_unmatched" => {
+            "Detected login user \"{0}\", but no matching account found; update aborted to avoid mixing accounts"
+        }
         "status_kept_original" => "Kept original file",
         "status_settings_saved" => "Settings saved",
         "account_plan_unknown" => "Unknown plan",
         "status_imported_hint" => "Imported: {0} (info unknown, click Update Info to run /login)",
+        "status_synced" => "Synced: {0}",
         "fetch_no_output" => "(No output received; retry or paste the /login output manually)",
         "fetch_spawn_failed" => "(Unable to run atomcode login: {0})",
         "fetch_timeout" => {

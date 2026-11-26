@@ -128,22 +128,28 @@ impl AtomcodeSwitchApp {
             let id = auth.user.id.clone();
             let name = auth.user.name.clone();
 
-            if let Some(acc) = self.config.accounts.iter_mut().find(|a| a.id == id) {
+            let existing = self.config.accounts.iter_mut().find(|a| a.id == id);
+            if let Some(acc) = existing {
+                // 已存在：仅刷新登录数据，信息状态保持不变
                 acc.auth_data = auth;
                 acc.last_updated = Self::current_time_str();
-            } else {
-                self.config.accounts.push(ManagedAccount {
-                    id: id.clone(),
-                    plan_name: self.i18n.t0("account_plan_unknown"),
-                    usage_percent: 0.0,
-                    reset_time: Self::default_reset_time(),
-                    is_valid: true,
-                    auth_data: auth,
-                    remaining_days: 0,
-                    last_updated: Self::current_time_str(),
-                    info_status: crate::models::AccountInfoStatus::Unknown,
-                });
+                self.config.active_account_id = Some(id);
+                if self.persist_config() {
+                    self.status_message = self.i18n.t1("status_synced", &name);
+                }
+                return;
             }
+            self.config.accounts.push(ManagedAccount {
+                id: id.clone(),
+                plan_name: self.i18n.t0("account_plan_unknown"),
+                usage_percent: 0.0,
+                reset_time: Self::default_reset_time(),
+                is_valid: true,
+                auth_data: auth,
+                remaining_days: 0,
+                last_updated: Self::current_time_str(),
+                info_status: crate::models::AccountInfoStatus::Unknown,
+            });
 
             self.config.active_account_id = Some(id);
             if self.persist_config() {
@@ -240,8 +246,7 @@ impl AtomcodeSwitchApp {
             // 否则调用方随后的 import_current_auth() 会读回旧账号并撤销本次切换。
             let matched_id = self.config.accounts[target_idx].id.clone();
             let matched_auth = self.config.accounts[target_idx].auth_data.clone();
-            if let Err(e) =
-                atomcode_io::write_auth(&self.config.custom_atomcode_dir, &matched_auth)
+            if let Err(e) = atomcode_io::write_auth(&self.config.custom_atomcode_dir, &matched_auth)
             {
                 return Err(e);
             }
@@ -284,8 +289,7 @@ impl AtomcodeSwitchApp {
             let line = rest.split('\n').next().unwrap_or(rest);
             let end = line
                 .find(|c: char| {
-                    c.is_whitespace()
-                        || matches!(c, '。' | '（' | '(' | '，' | ',' | ':' | '：')
+                    c.is_whitespace() || matches!(c, '。' | '（' | '(' | '，' | ',' | ':' | '：')
                 })
                 .unwrap_or(line.len());
             let name = line[..end].trim();

@@ -48,7 +48,8 @@ fn write_text_inner(path: &Path, content: &str, backup: bool) -> Result<(), Stri
 
     {
         let mut file = File::create(&tmp_path).map_err(|e| e.to_string())?;
-        file.write_all(content.as_bytes()).map_err(|e| e.to_string())?;
+        file.write_all(content.as_bytes())
+            .map_err(|e| e.to_string())?;
         // 落盘后再替换，确保 rename 之后目标文件内容立即可读
         file.sync_all().map_err(|e| e.to_string())?;
     }
@@ -66,7 +67,10 @@ fn write_text_inner(path: &Path, content: &str, backup: bool) -> Result<(), Stri
             let result = fs::write(path, content).map_err(|e| e.to_string());
             let _ = fs::remove_file(&tmp_path);
             if result.is_ok() {
-                eprintln!("rename {} failed ({rename_err}), fell back to direct write", path.display());
+                eprintln!(
+                    "rename {} failed ({rename_err}), fell back to direct write",
+                    path.display()
+                );
             }
             result
         }

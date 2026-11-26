@@ -44,6 +44,7 @@ pub struct AtomcodeSwitchApp {
     pub settings_state: Option<SettingsState>,
     pub status_message: String,
     pub show_settings: bool,
+    pub show_help: bool,
     pub delete_confirm_id: Option<String>,
     pub last_auto_check: f64,
     pub show_manual_update: bool,
@@ -64,7 +65,10 @@ pub struct AtomcodeSwitchApp {
 }
 
 impl AtomcodeSwitchApp {
-    pub fn new(cc: &eframe::CreationContext<'_>, icon: Option<Arc<eframe::egui::IconData>>) -> Self {
+    pub fn new(
+        cc: &eframe::CreationContext<'_>,
+        icon: Option<Arc<eframe::egui::IconData>>,
+    ) -> Self {
         crate::app::theme::setup_github_theme(&cc.egui_ctx);
         crate::app::theme::setup_fonts(&cc.egui_ctx);
 
@@ -78,6 +82,7 @@ impl AtomcodeSwitchApp {
             settings_state: None,
             status_message: String::new(),
             show_settings: false,
+            show_help: false,
             delete_confirm_id: None,
             last_auto_check: 0.0,
             show_manual_update: false,

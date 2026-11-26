@@ -4,7 +4,23 @@ pub fn get(key: &str) -> &str {
     match key {
         // ======== 工具栏 ========
         "toolbar_settings" => "设置",
-        "toolbar_sync" => "同步登录信息",
+        "toolbar_sync" => "同步",
+        "toolbar_help" => "帮助",
+        "toolbar_website" => "网站",
+        "help_title" => "帮助",
+        "help_text" => {
+            "主要功能：管理多个 AtomCode 账户的登录信息，一键切换当前登录账号。\n\n\
+· 网站：在默认浏览器中打开 AtomGit 控制台。\n\
+· 同步：读取当前 auth.toml，把正在使用的账号导入/更新到列表。\n\
+· 设置：配置导出目录、AtomCode 目录与自动切换规则。\n\
+· 更新信息：对选中账号执行 /login 并解析用量与重置时间。\n\
+· 激活：把该账号写入 auth.toml，作为当前登录账号。\n\
+· 删除：从列表中移除该账号。\n\
+· 导出：把全部账号导出为 YAML 文件。\n\
+· 清空登录：清空当前 auth.toml。\n\n\
+底部状态栏显示账户总数与自动检查结果。"
+        }
+        "status_open_failed" => "无法打开链接: {0}",
 
         // ======== 底部栏 ========
         "bottom_accounts" => "{0} 个账户",
@@ -124,11 +140,14 @@ pub fn get(key: &str) -> &str {
         "status_exported" => "导出成功",
         "status_export_failed" => "导出失败: {0}",
         "status_accounts_file_invalid" => "账号文件读取失败: {0}，已保留当前账号",
-        "status_login_user_unmatched" => "识别到登录用户「{0}」，但账号列表中无匹配账号，已中止更新以防串号",
+        "status_login_user_unmatched" => {
+            "识别到登录用户「{0}」，但账号列表中无匹配账号，已中止更新以防串号"
+        }
         "status_kept_original" => "已保留原文件",
         "status_settings_saved" => "设置已保存",
         "account_plan_unknown" => "未知套餐",
         "status_imported_hint" => "导入成功: {0}（信息未知，请点击更新信息执行 /login）",
+        "status_synced" => "已同步: {0}",
         "fetch_no_output" => "（未获取到输出，请重试或手动粘贴 /login 输出）",
         "fetch_spawn_failed" => "（无法执行 atomcode login: {0}）",
         "fetch_timeout" => "（获取登录信息超时，请重试或手动粘贴 /login 输出）",

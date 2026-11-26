@@ -2,7 +2,7 @@
 
 use crate::app::theme;
 use crate::app::{AtomcodeSwitchApp, SettingsState};
-use crate::io::{atomic_write_text, atomcode_io, config_io};
+use crate::io::{atomcode_io, atomic_write_text, config_io};
 use crate::models::AppConfig;
 use crate::ops::time_utils::parse_reset_datetime;
 use eframe::egui;
@@ -10,6 +10,33 @@ use theme::*;
 
 /// 「即将过期」阈值：重置时间在 1 小时内（expiry 判断与倒计时共用）
 const EXPIRING_SOON_SECS: u64 = 3600;
+
+/// 「网站」按钮打开的 AtomGit 控制台地址
+const WEBSITE_URL: &str = "https://atomgit.com/dashboard";
+
+/// 用系统默认浏览器打开 URL（Windows/macOS/Linux 各走原生入口），失败时返回错误信息
+#[cfg(windows)]
+fn open_in_browser(url: &str) -> Result<(), String> {
+    use std::os::windows::process::CommandExt;
+    // CREATE_NO_WINDOW：不弹出 cmd 控制台窗口
+    std::process::Command::new("cmd")
+        .args(["/C", "start", "", url])
+        .creation_flags(0x0800_0000)
+        .spawn()
+        .map_err(|e| e.to_string())
+        .map(|_| ())
+}
+
+/// 用系统默认浏览器打开 URL（macOS/Linux），失败时返回错误信息
+#[cfg(not(windows))]
+fn open_in_browser(url: &str) -> Result<(), String> {
+    let result = if cfg!(target_os = "macos") {
+        std::process::Command::new("open").arg(url).spawn()
+    } else {
+        std::process::Command::new("xdg-open").arg(url).spawn()
+    };
+    result.map_err(|e| e.to_string()).map(|_| ())
+}
 
 /// 卡片渲染期间收集的延迟动作：渲染阶段只借用账号引用，循环结束后统一执行
 enum CardAction {
@@ -134,6 +161,18 @@ impl eframe::App for AtomcodeSwitchApp {
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             ui.add_space(8.0);
 
+                            // 帮助（最右）
+                            if ui
+                                .add(style_button_borderless(egui::Button::new(
+                                    egui::RichText::new(self.i18n.t0("toolbar_help"))
+                                        .size(13.0)
+                                        .color(GITHUB_TEXT_PRIMARY),
+                                )))
+                                .clicked()
+                            {
+                                self.show_help = !self.show_help;
+                            }
+
                             // 语言切换
                             let current_lang = self.i18n.language();
                             let lang_label = match current_lang {
@@ -175,7 +214,7 @@ impl eframe::App for AtomcodeSwitchApp {
                                 self.show_settings = !self.show_settings;
                             }
 
-                            // 同步登录信息
+                            // 同步
                             if ui
                                 .add(style_button_borderless(egui::Button::new(
                                     egui::RichText::new(self.i18n.t0("toolbar_sync"))
@@ -185,6 +224,20 @@ impl eframe::App for AtomcodeSwitchApp {
                                 .clicked()
                             {
                                 self.import_current_auth();
+                            }
+
+                            // 网站（最左）：用默认浏览器打开 AtomGit 控制台
+                            if ui
+                                .add(style_button_borderless(egui::Button::new(
+                                    egui::RichText::new(self.i18n.t0("toolbar_website"))
+                                        .size(13.0)
+                                        .color(GITHUB_TEXT_PRIMARY),
+                                )))
+                                .clicked()
+                            {
+                                if let Err(e) = open_in_browser(WEBSITE_URL) {
+                                    self.status_message = self.i18n.t1("status_open_failed", &e);
+                                }
                             }
 
                             ui.add_space(4.0);
@@ -290,6 +343,11 @@ impl eframe::App for AtomcodeSwitchApp {
         // ============ 设置面板 ============
         if self.show_settings {
             self.render_settings_window(ctx);
+        }
+
+        // ============ 帮助对话框 ============
+        if self.show_help {
+            self.render_help_window(ctx);
         }
 
         // ============ 中央内容区 ============
@@ -456,11 +514,7 @@ impl AtomcodeSwitchApp {
                                                 .color(egui::Color32::WHITE),
                                         )
                                         .rounding(4.0)
-                                        .fill(if has_text {
-                                            GITHUB_BLUE
-                                        } else {
-                                            GITHUB_BORDER
-                                        }),
+                                        .fill(if has_text { GITHUB_BLUE } else { GITHUB_BORDER }),
                                     )
                                     .clicked()
                                 {
@@ -995,29 +1049,16 @@ impl AtomcodeSwitchApp {
         });
     }
 
-    /// 渲染设置窗口
-    fn render_settings_window(&mut self, ctx: &egui::Context) {
-        if self.settings_state.is_none() {
-            self.settings_state = Some(SettingsState {
-                data_dir: config_io::get_custom_data_dir().unwrap_or_default(),
-                atomcode_dir: self.config.custom_atomcode_dir.clone().unwrap_or_default(),
-                auto_switch_enabled: self.config.auto_switch_rules.enabled,
-                max_usage_percent: self.config.auto_switch_rules.max_usage_percent,
-                auto_update_on_switch_expired: self.config.auto_update_on_switch_expired,
-                pending_import_data_dir: None,
-            });
-        }
+    /// 渲染帮助窗口：列出主要功能与各按钮的作用
+    fn render_help_window(&mut self, ctx: &egui::Context) {
+        let mut show_help = true;
 
-        let mut show_settings = true;
-        let mut save = false;
-        let mut cancel = false;
-
-        egui::Window::new(self.i18n.t0("settings_title"))
-            .open(&mut show_settings)
+        egui::Window::new(self.i18n.t0("help_title"))
+            .open(&mut show_help)
             .resizable(false)
             .collapsible(false)
             .default_pos([200.0, 150.0])
-            .default_size([440.0, 300.0])
+            .default_size([480.0, 360.0])
             .frame(
                 egui::Frame::default()
                     .fill(egui::Color32::WHITE)
@@ -1033,54 +1074,100 @@ impl AtomcodeSwitchApp {
             )
             .show(ctx, |ui| {
                 ui.add_space(8.0);
+                ui.label(
+                    egui::RichText::new(self.i18n.t0("help_text"))
+                        .size(12.0)
+                        .color(GITHUB_TEXT_PRIMARY),
+                );
+            });
 
-                if let Some(ref mut state) = self.settings_state {
-                    // 导出目录
-                    ui.label(
-                        egui::RichText::new(self.i18n.t0("settings_export_dir"))
-                            .size(14.0)
-                            .strong(),
-                    );
-                    ui.label(
-                        egui::RichText::new(self.i18n.t0("settings_export_dir_desc"))
-                            .size(12.0)
-                            .color(GITHUB_TEXT_SECONDARY),
-                    );
-                    ui.add_space(4.0);
-                    ui.horizontal(|ui| {
-                        ui.add(
-                            egui::TextEdit::singleline(&mut state.data_dir)
-                                .desired_width(300.0)
-                                .hint_text(self.i18n.t0("settings_export_dir_hint")),
-                        );
-                        if ui.button(self.i18n.t0("settings_browse")).clicked() {
-                            if let Some(dir) = tinyfiledialogs::select_folder_dialog(
-                                &self.i18n.t0("dialog_select_data_dir"),
-                                &state.data_dir,
-                            ) {
-                                // 浏览只更新临时目录；实际导入在「确定」时执行。
-                                // 若目标目录已有数据，先弹出冲突确认。
-                                let accounts_path =
-                                    std::path::Path::new(&dir).join("atomcode-accounts.yaml");
-                                let mut confirmed_import = true;
-                                if accounts_path.exists() {
-                                    match Self::load_accounts_from(&accounts_path) {
-                                        Ok(existing) => {
-                                            let existing_accounts = existing.accounts.as_slice();
-                                            let msg = self.i18n.t4(
-                                                "dialog_switch_dir_msg",
-                                                &existing_accounts.len().to_string(),
-                                                &Self::format_account_lines(
-                                                    &self.i18n,
-                                                    existing_accounts,
-                                                ),
-                                                &self.config.accounts.len().to_string(),
-                                                &Self::format_account_lines(
-                                                    &self.i18n,
-                                                    &self.config.accounts,
-                                                ),
-                                            );
-                                            confirmed_import = matches!(
+        self.show_help = show_help;
+    }
+
+    /// 渲染设置窗口
+    fn render_settings_window(&mut self, ctx: &egui::Context) {
+        if self.settings_state.is_none() {
+            self.settings_state = Some(SettingsState {
+                data_dir: config_io::get_custom_data_dir().unwrap_or_default(),
+                atomcode_dir: self.config.custom_atomcode_dir.clone().unwrap_or_default(),
+                auto_switch_enabled: self.config.auto_switch_rules.enabled,
+                max_usage_percent: self.config.auto_switch_rules.max_usage_percent,
+                auto_update_on_switch_expired: self.config.auto_update_on_switch_expired,
+                pending_import_data_dir: None,
+            });
+        }
+
+        let title = self.i18n.t0("settings_title");
+        let mut viewport = egui::ViewportBuilder::default()
+            .with_title(title.clone())
+            .with_inner_size([480.0, 400.0])
+            .with_resizable(false);
+        if let Some(icon) = &self.icon {
+            viewport = viewport.with_icon(icon.clone());
+        }
+
+        let mut save = false;
+        let mut cancel = false;
+
+        ctx.show_viewport_immediate(
+            egui::ViewportId(egui::Id::new("settings_window")),
+            viewport,
+            |ctx, class| {
+                debug_assert!(class == egui::ViewportClass::Immediate);
+
+                egui::CentralPanel::default()
+                    .frame(egui::Frame::central_panel(&ctx.style()).inner_margin(16.0))
+                    .show(ctx, |ui| {
+                        ui.add_space(8.0);
+
+                        if let Some(ref mut state) = self.settings_state {
+                            // 导出目录
+                            ui.label(
+                                egui::RichText::new(self.i18n.t0("settings_export_dir"))
+                                    .size(14.0)
+                                    .strong(),
+                            );
+                            ui.label(
+                                egui::RichText::new(self.i18n.t0("settings_export_dir_desc"))
+                                    .size(12.0)
+                                    .color(GITHUB_TEXT_SECONDARY),
+                            );
+                            ui.add_space(4.0);
+                            ui.horizontal(|ui| {
+                                ui.add(
+                                    egui::TextEdit::singleline(&mut state.data_dir)
+                                        .desired_width(300.0)
+                                        .hint_text(self.i18n.t0("settings_export_dir_hint")),
+                                );
+                                if ui.button(self.i18n.t0("settings_browse")).clicked() {
+                                    if let Some(dir) = tinyfiledialogs::select_folder_dialog(
+                                        &self.i18n.t0("dialog_select_data_dir"),
+                                        &state.data_dir,
+                                    ) {
+                                        // 浏览只更新临时目录；实际导入在「确定」时执行。
+                                        // 若目标目录已有数据，先弹出冲突确认。
+                                        let accounts_path = std::path::Path::new(&dir)
+                                            .join("atomcode-accounts.yaml");
+                                        let mut confirmed_import = true;
+                                        if accounts_path.exists() {
+                                            match Self::load_accounts_from(&accounts_path) {
+                                                Ok(existing) => {
+                                                    let existing_accounts =
+                                                        existing.accounts.as_slice();
+                                                    let msg = self.i18n.t4(
+                                                        "dialog_switch_dir_msg",
+                                                        &existing_accounts.len().to_string(),
+                                                        &Self::format_account_lines(
+                                                            &self.i18n,
+                                                            existing_accounts,
+                                                        ),
+                                                        &self.config.accounts.len().to_string(),
+                                                        &Self::format_account_lines(
+                                                            &self.i18n,
+                                                            &self.config.accounts,
+                                                        ),
+                                                    );
+                                                    confirmed_import = matches!(
                                                 tinyfiledialogs::message_box_yes_no(
                                                     &self.i18n.t0("dialog_switch_dir_title"),
                                                     &msg,
@@ -1089,110 +1176,122 @@ impl AtomcodeSwitchApp {
                                                 ),
                                                 tinyfiledialogs::YesNo::Yes
                                             );
+                                                }
+                                                Err(e) => {
+                                                    let msg = self
+                                                        .i18n
+                                                        .t1("status_accounts_file_invalid", &e);
+                                                    self.status_message = msg.clone();
+                                                    tinyfiledialogs::message_box_ok(
+                                                        &self.i18n.t0("dialog_import_failed_title"),
+                                                        &msg,
+                                                        tinyfiledialogs::MessageBoxIcon::Error,
+                                                    );
+                                                    // 文件损坏：中止导入，不设置 pending_import_data_dir
+                                                    confirmed_import = false;
+                                                }
+                                            }
                                         }
-                                        Err(e) => {
-                                            let msg =
-                                                self.i18n.t1("status_accounts_file_invalid", &e);
-                                            self.status_message = msg.clone();
-                                            tinyfiledialogs::message_box_ok(
-                                                &self.i18n.t0("dialog_import_failed_title"),
-                                                &msg,
-                                                tinyfiledialogs::MessageBoxIcon::Error,
-                                            );
-                                            // 文件损坏：中止导入，不设置 pending_import_data_dir
-                                            confirmed_import = false;
+                                        if confirmed_import {
+                                            let accounts_path = std::path::Path::new(&dir)
+                                                .join("atomcode-accounts.yaml");
+                                            if accounts_path.exists() {
+                                                state.pending_import_data_dir = Some(dir.clone());
+                                            }
+                                            state.data_dir = dir;
                                         }
                                     }
                                 }
-                                if confirmed_import {
-                                    let accounts_path =
-                                        std::path::Path::new(&dir).join("atomcode-accounts.yaml");
-                                    if accounts_path.exists() {
-                                        state.pending_import_data_dir = Some(dir.clone());
+                            });
+
+                            ui.add_space(12.0);
+
+                            // Atomcode 目录
+                            ui.label(
+                                egui::RichText::new(self.i18n.t0("settings_atomcode_dir"))
+                                    .size(14.0)
+                                    .strong(),
+                            );
+                            ui.label(
+                                egui::RichText::new(self.i18n.t0("settings_atomcode_dir_desc"))
+                                    .size(12.0)
+                                    .color(GITHUB_TEXT_SECONDARY),
+                            );
+                            ui.add_space(4.0);
+                            ui.horizontal(|ui| {
+                                ui.add(
+                                    egui::TextEdit::singleline(&mut state.atomcode_dir)
+                                        .desired_width(300.0)
+                                        .hint_text(self.i18n.t0("settings_atomcode_hint")),
+                                );
+                                if ui.button(self.i18n.t0("settings_browse")).clicked() {
+                                    if let Some(path) = tinyfiledialogs::select_folder_dialog(
+                                        &self.i18n.t0("dialog_select_atomcode_dir"),
+                                        &state.atomcode_dir,
+                                    ) {
+                                        state.atomcode_dir = path;
                                     }
-                                    state.data_dir = dir;
                                 }
-                            }
+                            });
+
+                            ui.add_space(12.0);
+
+                            // 自动切换规则
+                            ui.label(
+                                egui::RichText::new(self.i18n.t0("settings_auto_switch"))
+                                    .size(14.0)
+                                    .strong(),
+                            );
+                            ui.add_space(4.0);
+                            ui.checkbox(
+                                &mut state.auto_switch_enabled,
+                                self.i18n.t0("settings_enable_auto_switch"),
+                            );
+                            ui.add_space(4.0);
+                            ui.horizontal(|ui| {
+                                ui.label(self.i18n.t0("settings_usage_exceeds"));
+                                ui.add(
+                                    egui::DragValue::new(&mut state.max_usage_percent)
+                                        .clamp_range(50.0..=100.0)
+                                        .suffix("%")
+                                        .speed(0.5),
+                                );
+                                ui.label(self.i18n.t0("settings_auto_switch_to"));
+                            });
+
+                            ui.add_space(12.0);
+
+                            // 切换时过期自动更新
+                            ui.checkbox(
+                                &mut state.auto_update_on_switch_expired,
+                                self.i18n.t0("settings_auto_update_on_switch_expired"),
+                            );
+
+                            ui.add_space(16.0);
+
+                            ui.horizontal(|ui| {
+                                ui.with_layout(
+                                    egui::Layout::right_to_left(egui::Align::Center),
+                                    |ui| {
+                                        if ui.button(self.i18n.t0("btn_confirm")).clicked() {
+                                            save = true;
+                                        }
+                                        if ui.button(self.i18n.t0("btn_cancel")).clicked() {
+                                            cancel = true;
+                                        }
+                                    },
+                                );
+                            });
                         }
                     });
 
-                    ui.add_space(12.0);
-
-                    // Atomcode 目录
-                    ui.label(
-                        egui::RichText::new(self.i18n.t0("settings_atomcode_dir"))
-                            .size(14.0)
-                            .strong(),
-                    );
-                    ui.label(
-                        egui::RichText::new(self.i18n.t0("settings_atomcode_dir_desc"))
-                            .size(12.0)
-                            .color(GITHUB_TEXT_SECONDARY),
-                    );
-                    ui.add_space(4.0);
-                    ui.horizontal(|ui| {
-                        ui.add(
-                            egui::TextEdit::singleline(&mut state.atomcode_dir)
-                                .desired_width(300.0)
-                                .hint_text(self.i18n.t0("settings_atomcode_hint")),
-                        );
-                        if ui.button(self.i18n.t0("settings_browse")).clicked() {
-                            if let Some(path) = tinyfiledialogs::select_folder_dialog(
-                                &self.i18n.t0("dialog_select_atomcode_dir"),
-                                &state.atomcode_dir,
-                            ) {
-                                state.atomcode_dir = path;
-                            }
-                        }
-                    });
-
-                    ui.add_space(12.0);
-
-                    // 自动切换规则
-                    ui.label(
-                        egui::RichText::new(self.i18n.t0("settings_auto_switch"))
-                            .size(14.0)
-                            .strong(),
-                    );
-                    ui.add_space(4.0);
-                    ui.checkbox(
-                        &mut state.auto_switch_enabled,
-                        self.i18n.t0("settings_enable_auto_switch"),
-                    );
-                    ui.add_space(4.0);
-                    ui.horizontal(|ui| {
-                        ui.label(self.i18n.t0("settings_usage_exceeds"));
-                        ui.add(
-                            egui::DragValue::new(&mut state.max_usage_percent)
-                                .clamp_range(50.0..=100.0)
-                                .suffix("%")
-                                .speed(0.5),
-                        );
-                        ui.label(self.i18n.t0("settings_auto_switch_to"));
-                    });
-
-                    ui.add_space(12.0);
-
-                    // 切换时过期自动更新
-                    ui.checkbox(
-                        &mut state.auto_update_on_switch_expired,
-                        self.i18n.t0("settings_auto_update_on_switch_expired"),
-                    );
-
-                    ui.add_space(16.0);
-
-                    ui.horizontal(|ui| {
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if ui.button(self.i18n.t0("btn_confirm")).clicked() {
-                                save = true;
-                            }
-                            if ui.button(self.i18n.t0("btn_cancel")).clicked() {
-                                cancel = true;
-                            }
-                        });
-                    });
+                // 点击系统标题栏 X 时关闭：视为取消，丢弃未保存的修改
+                if ctx.input(|i| i.viewport().close_requested()) {
+                    self.settings_state = None;
+                    self.show_settings = false;
                 }
-            });
+            },
+        );
 
         if save {
             if let Some(state) = self.settings_state.take() {
@@ -1240,11 +1339,6 @@ impl AtomcodeSwitchApp {
         } else if cancel {
             self.settings_state = None;
             self.show_settings = false;
-        } else {
-            self.show_settings = show_settings;
-            if !show_settings {
-                self.settings_state = None;
-            }
         }
     }
 
@@ -1338,9 +1432,7 @@ impl AtomcodeSwitchApp {
     fn is_expiring_soon(&self, acc: &crate::models::ManagedAccount) -> bool {
         let now = chrono::Local::now();
         parse_reset_datetime(&acc.reset_time, now)
-            .map(|target| {
-                target >= now && (target - now).num_seconds() < EXPIRING_SOON_SECS as i64
-            })
+            .map(|target| target >= now && (target - now).num_seconds() < EXPIRING_SOON_SECS as i64)
             .unwrap_or(false)
     }
 
