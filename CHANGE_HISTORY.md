@@ -21,7 +21,7 @@
 
 ## 2026-11-01
 
-- Update release doc. — release v0.1.8 release-notes updates (`releases/v0.1.8.md`)
+- Update release doc. — release v0.1.8 release-notes updates (`docs/releases`)
 - Update CHANGE_HISTORY.md — housekeeping of the change history file
 
 ## v0.1.8 (2026-11-01)

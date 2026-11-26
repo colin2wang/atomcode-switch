@@ -35,7 +35,7 @@ match serde_yaml::from_str::<AppConfig>(&content) {
 ### 4. 旧 `HH:MM` 格式在排序中被判为"最差"
 `parse_reset_time_for_sort` 只支持新格式，旧 `HH:MM` 返回 `None` → `stale=true` → 固定排最后；而 `is_account_expired` / `format_reset_countdown` 都兼容旧格式。**三处解析逻辑应统一**（见第四节重构建议）。
 ### 5. 版本号与 CHANGE_HISTORY 不同步
-`../../Cargo.toml` 已是 `0.1.8`，但 `CHANGE_HISTORY.md` 最高只到 `v0.1.7`。按 AGENTS.md 发布流程，升版本必须同一次改动中补条目 + `releases/v0.1.8.md`，否则 tag 时遗漏。
+`../../Cargo.toml` 已是 `0.1.8`，但 `CHANGE_HISTORY.md` 最高只到 `v0.1.7`。按 AGENTS.md 发布流程，升版本必须同一次改动中补条目 + `../releases`，否则 tag 时遗漏。
 ### 6. `status_fetched` 文案与 v0.1.7 行为矛盾
 文案仍是"点击「解析并更新」完成更新"，但 v0.1.7 起获取完成后**自动解析**。且 `poll_auto_fetch` 的 `else` 分支（非 pending 路径）当前所有调用点都设置了 `auto_parse_pending = true`，实际是死分支。建议：更新两个语言文件里的 `status_fetched` 文案，或删除该分支。
 ### 7. 更新窗口成功消息"闪现不可见"
@@ -267,9 +267,9 @@ self.clear_update_message();
 
 这些不直接影响运行，但会让下一位维护者（或 AI 助手）按错误前提改代码，且直接违反 `../../AGENTS.md` 的"维护规则"：
 
-- **版本**：`../../Cargo.toml` 已是 `0.1.8`，`CHANGE_HISTORY.md` 最新条目停在 `v0.1.7`，发布流程里的示例 tag 也是 `Release v0.1.7`；`releases/vX.Y.Z.md` 目录在文件树里根本不存在。
+- **版本**：`../../Cargo.toml` 已是 `0.1.8`，`CHANGE_HISTORY.md` 最新条目停在 `v0.1.7`，发布流程里的示例 tag 也是 `Release v0.1.7`；`../releases` 目录在文件树里根本不存在。
 - **README**：`Auto & Manual Info Update` 和 Usage Guide 仍写"点 Auto-Fetch → 再点 Parse & Update"，与 v0.1.6/0.1.7 的**打开即自动获取、获取完自动解析、成功自动关窗、按钮改名 Re-fetch** 完全不符；`Links` 行尾还留了个孤立 `|`。
-- **文件树**：漏了 `app.rc`（`../../build.rs` 引用）、`atomcode.ico`（`main.rs` 用 `include_bytes!` 编译期引用，缺了全平台编译不过）、`releases/`；`.gitignore` 里 `.atomcode/` 与 README 的 `~/.atomcode` 也容易混淆。
+- **文件树**：漏了 `app.rc`（`../../build.rs` 引用）、`atomcode.ico`（`main.rs` 用 `include_bytes!` 编译期引用，缺了全平台编译不过）、`../releases`；`.gitignore` 里 `.atomcode/` 与 README 的 `~/.atomcode` 也容易混淆。
 - **构建脚本**：`../../build.rs` 无条件调用 `embed_resource::compile("app.rc", NONE)`，缺 `cargo:rerun-if-changed=app.rc` / `atomcode.ico`，也没加 `#[cfg(windows)]` 保护；`build.ps1` 硬编码 `.exe`，与 README 的 macOS/Linux 构建说明不一致。
 - **小语义**：`sort_none` 词条叫"不排序"，实现（`ui.rs:1941`）其实是按账号名排序。
 

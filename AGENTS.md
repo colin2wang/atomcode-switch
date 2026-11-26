@@ -24,7 +24,7 @@ Rust 2024 单 crate，eframe/egui 0.27 桌面 GUI，用于切换管理多个 Ato
 ## 发布流程
 
 1. `Cargo.toml` 升版本号
-2. 写 `CHANGE_HISTORY.md` 条目 + `releases/vX.Y.Z.md`
+2. 写 `CHANGE_HISTORY.md` 条目 + `docs/releases`
 3. git tag 形如 `Release v0.1.8`
 
 ## 维护规则

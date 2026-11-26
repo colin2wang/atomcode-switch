@@ -1,7 +1,7 @@
 # 2026-11-20 UI 重构方案（核对与优化版）
 
 > **实施状态：已完成。** 下文 P1 #1–#5、P2 #6–#9、第 2 节四级分色、P3 文档发布均已落地；
-> 变更记录在 `../../CHANGE_HISTORY.md` 与 `releases/v0.1.9.md`。按项目约定，编译/测试由维护者自行执行。
+> 变更记录在 `../../CHANGE_HISTORY.md` 与 `../releases`。按项目约定，编译/测试由维护者自行执行。
 >
 > 本文基于 `2026-11-18-improvement.md` 的历史分析，与 v0.1.9 实际源码逐条核对后修订。
 > 历史问题中的原子写、时间解析统一、事务性解析、generation 防竞态、`info_status` 等均已落地；下文只列仍未闭合或本次新增的改动。所有行号对应核对时的 v0.1.9 源码。
@@ -43,7 +43,7 @@
 
 ### P3：文档 / 发布
 
-10. **版本漂移仍未闭合**：`../../Cargo.toml` 已是 `0.1.9`，但 `CHANGE_HISTORY.md` 与 `releases/` 最高只到 v0.1.8。按 AGENTS.md 发布流程，需补 v0.1.9 条目 + `releases/v0.1.9.md`（含本次方块分色 + 建议 #1–#9 的修复），git tag `Release v0.1.9`。
+10. **版本漂移仍未闭合**：`../../Cargo.toml` 已是 `0.1.9`，但 `CHANGE_HISTORY.md` 与 `../releases` 最高只到 v0.1.8。按 AGENTS.md 发布流程，需补 v0.1.9 条目 + `../releases`（含本次方块分色 + 建议 #1–#9 的修复），git tag `Release v0.1.9`。
 
 ---
 
@@ -183,7 +183,7 @@ mod badge_tests {
 
 ### 6. 发布同步
 
-本次改动按 AGENTS.md 流程需要：`../../CHANGE_HISTORY.md` 增加 v0.1.9 条目（含徽标分色 + 建议 #1–#9 的修复）、新建 `releases/v0.1.9.md`、git tag `Release v0.1.9`。
+本次改动按 AGENTS.md 流程需要：`../../CHANGE_HISTORY.md` 增加 v0.1.9 条目（含徽标分色 + 建议 #1–#9 的修复）、新建 `../releases`、git tag `Release v0.1.9`。
 
 ---
 
