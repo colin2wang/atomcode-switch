@@ -1,5 +1,17 @@
 # Change History
 
+## v0.2.0 (2026-11-27)
+
+### Added
+- **Toolbar "Website" button** — opens the AtomGit dashboard in the default browser; on Windows uses the `CREATE_NO_WINDOW` flag so no console window flashes. Spawn failures surface as a localized status-bar message (`status_open_failed`).
+- **Toolbar "Help" button** — opens a Help dialog listing the main features and the purpose of every toolbar and card button, localized in zh_cn and en_us.
+
+### Changed
+- **"Sync Login Info" renamed to "Sync"** — same behavior: re-imports the current `auth.toml` and updates the matching account. The status message is now split: existing accounts show "Synced: {name}" (`status_synced`) instead of the misleading "info unknown, run /login" hint, which is now reserved for newly imported accounts.
+- **Settings dialog floats outside the main window** — converted from an in-app `egui::Window` to an independent OS-level viewport (`show_viewport_immediate`), like the Update Account Info window. Closing via the title-bar X discards unsaved edits, same as Cancel; Confirm/Cancel behavior is unchanged.
+- **Documentation** — README rewritten to match the current toolbar and window behavior (English only); release notes moved to `docs/releases/` with a new v0.2.0 entry.
+- **i18n** — added `toolbar_help`, `toolbar_website`, `help_title`, `help_text`, `status_open_failed`, `status_synced` to both locales and `ALL_KEYS`.
+
 ## v0.1.9 (2026-11-20)
 
 ### Fixed

@@ -6,15 +6,18 @@ A desktop GUI tool for managing multiple AtomCode accounts and switching between
 
 ## Links
 
-[Change History](CHANGE_HISTORY.md)
+[Change History](CHANGE_HISTORY.md) | [Release Notes](docs/releases/v0.2.0.md)
 
 ## Features
 
-- **Internationalization** – Built-in Chinese and English support. Toggle between languages instantly via the toolbar button (中/EN). Language preference is persisted across sessions.
+- **Internationalization** – Built-in Chinese and English support. Toggle between languages instantly via the toolbar button. Language preference is persisted across sessions.
 - **Multi-Account Management** – Import, view, and manage multiple AtomCode accounts in one place.
 - **One-Click Switching** – Switch between accounts instantly. The tool writes the selected account's `auth.toml` file to the AtomCode directory.
 - **Usage Monitoring** – See each account's usage percentage, plan name, remaining days, and reset time (with accurate cross-day countdown) at a glance. Expired reset times are highlighted in yellow with a "please update" prompt.
-- **Auto & Manual Info Update** – Click "Update Info" on the active account card to open the update dialog. Either paste `/login` output manually, or click "Re-fetch" to run `atomcode login` in a hidden window and auto-fill the output — both use the same "解析并更新" button to extract plan, usage, remaining days, and reset time.
+- **Auto & Manual Info Update** – Click "Update Info" on the active account card to open the update dialog. Either paste `/login` output manually, or click "Re-fetch" to run `atomcode login` in a hidden window and auto-fill the output — both use the same "Parse & Update" button to extract plan, usage, remaining days, and reset time.
+- **Floating Sub-Windows** – The Settings and Update Info dialogs are independent OS-level windows that can be moved outside the main window.
+- **Built-in Help** – The toolbar Help button opens a dialog explaining the purpose of every button in the app.
+- **Quick Dashboard Access** – The toolbar Website button opens the AtomGit dashboard in your default browser.
 - **Auto-Switch Rules** – Set a usage threshold. When the active account exceeds it, the tool automatically switches to the lowest-usage valid account.
 - **Custom AtomCode Directory** – Supports custom `auth.toml` storage locations (useful for WSL or non-default setups).
 - **Imported-Account Persistence** – Account data (including `auth.toml` content, usage stats, and plan info) is stored locally in a config file.
@@ -68,8 +71,8 @@ cargo clippy --all-targets
 ### Importing an Account
 
 1. Make sure you are logged into AtomCode (so `~/.atomcode/auth.toml` exists).
-2. Click **Sync Login Info** in the toolbar.
-3. The account appears in the account list with its user info and plan details.
+2. Click **Sync** in the toolbar.
+3. The account appears in the account list with its user info and plan details. If the account is new and its info is unknown, click **Update Info** on its card to run `/login`.
 
 ### Updating Account Info
 
@@ -77,8 +80,8 @@ Two methods, both accessed by clicking **Update Info** on the active account car
 
 **Re-fetch** (recommended):
 1. In the update dialog, click **Re-fetch**.
-2. The tool runs `atomcode login` in a hidden window, captures the output (plan, usage, expiry), and fills it into the text editor.
-3. Click **Parse & Update** to parse and save. If parsing fails, the dialog stays open with the original text so you can edit and retry.
+2. The tool runs `atomcode login` in a hidden window, captures the output (plan, usage, expiry), and parses it automatically.
+3. On success the dialog closes itself after a moment; if parsing fails, the dialog stays open with the original text so you can edit and retry.
 
 **Manual paste**:
 1. In your terminal, run the AtomCode command `/login` and copy all of its output.
@@ -106,6 +109,16 @@ Auto-switch is checked every 30 seconds.
 
 If your AtomCode `auth.toml` is stored in a non-default location (e.g., inside a WSL distribution), specify the directory in **Settings** → **Custom AtomCode Directory**.
 
+### Toolbar Reference
+
+| Button | Action |
+|--------|--------|
+| **Website** | Open the AtomGit dashboard in the default browser |
+| **Sync** | Re-import the current `auth.toml` into the account list |
+| **Settings** | Open the floating settings window |
+| **EN / ZH** | Toggle the interface language (English / Chinese) |
+| **Help** | Open the help dialog describing every button |
+
 ## Module Structure
 
 | Module | Description |
@@ -114,7 +127,7 @@ If your AtomCode `auth.toml` is stored in a non-default location (e.g., inside a
 | [`main.rs`](src/main.rs) | Thin binary entry point. Loads the window icon, configures viewport, and launches eframe. |
 | **`app/`** | Application core — struct definition, UI rendering, and theme. |
 | [`app/mod.rs`](src/app/mod.rs) | `AtomcodeSwitchApp` struct and constructor. Holds config, i18n, settings state, and dialog fields. |
-| [`app/ui.rs`](src/app/ui.rs) | All UI rendering. `eframe::App::update()`, toolbar, cards (deferred `CardAction` — no per-frame account clone), settings window, dialogs, and `format_reset_countdown` (returns `(String, Color32)` — yellow for expired, gray for active). |
+| [`app/ui.rs`](src/app/ui.rs) | All UI rendering. `eframe::App::update()`, toolbar, cards (deferred `CardAction` — no per-frame account clone), floating settings/update/help windows (independent viewports), and `format_reset_countdown` (returns `(String, Color32)` — yellow for expired, gray for active). |
 | [`app/theme.rs`](src/app/theme.rs) | GitHub-style light theme, color constants, Chinese font auto-discovery, and style setup. |
 | **`ops/`** | Business operations — account CRUD, auto-switch, login parsing, and auto-fetch. |
 | [`ops/account_ops.rs`](src/ops/account_ops.rs) | Account CRUD, switch/import/delete, auto-switch (with hysteresis), and transactional `apply_parsed_fields`. |
